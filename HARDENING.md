@@ -4,19 +4,19 @@
 
 > This file was generated automatically by the hardening agent.
 
-**Policy SHA:** `d636be7e43ef829af6e853da6b3c7566db9f72fe`
+**Policy SHA:** `374911c4be584df24e6da57af2d990570ef0f859`
 
 **Test Policy SHA:** `843adf9e4b8f85d0c08b27b9d0b09dd094b54702`
 
 **Harden Agent Version:** `2`
 
-Action **chetan--git-restore-mtime-action/v2.2** was hardened automatically. 2 finding(s) were identified and resolved across 1 iteration(s).
+Action **chetan--git-restore-mtime-action/v2.2** was hardened automatically. 3 finding(s) were identified and resolved across 1 iteration(s).
 
 ## Findings Fixed
 
 ### script-injection (severity: high)
 
-Sub-rule (a): a GitHub Actions expression is put straight into the run: script. Offending line: `cd "${{ inputs.working-directory }}" && "$GITHUB_ACTION_PATH"/git-restore-mtime`. The input is substituted into the script text before bash runs it, so a value containing a double quote or $(...) can break out of the quotes and run its own commands. Fix: set the value in env: (WORKING_DIRECTORY: ${{ inputs.working-directory }}) and use cd "$WORKING_DIRECTORY" in the script.
+Rule (a): the composite step puts a GitHub Actions expression straight into its run: script: `cd "${{ inputs.working-directory }}" && "$GITHUB_ACTION_PATH"/git-restore-mtime`. The input is substituted into the script before bash parses it, so the surrounding double quotes do not protect it. A value such as `"; malicious_cmd; "` or one containing $(...) would run arbitrary commands. Fix: pass the input through env (e.g. `WORKING_DIRECTORY: ${{ inputs.working-directory }}`) and use `cd "$WORKING_DIRECTORY"`.
 
 Locations:
 
@@ -30,13 +30,38 @@ Locations:
 
 - `action.yml:17`
 
+### prior-fix (severity: high)
+
+Carried forward from this version's previous harden, which fixed it; fix it again unless the code no longer has the problem. The previous harden changed action.yml without recording a finding for it, and this analysis reported nothing there. Re-apply its security changes unless the code no longer needs them. The previous patch:
+```diff
+diff --git a/action.yml b/action.yml
+index 3028d3e..3a256a8 100644
+--- a/action.yml
++++ b/action.yml
+@@ -12,6 +12,25 @@ branding:
+ runs:
+   using: "composite"
+   steps:
+     - shell: bash
++      env:
++        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+       run: |
+-        cd "${{ inputs.working-directory }}" && "$GITHUB_ACTION_PATH"/git-restore-mtime
++        cd "$WORKING_DIRECTORY" && "$GITHUB_ACTION_PATH"/git-restore-mtime
+
+```
+
+Locations:
+
+- `action.yml`
+
 ## Iteration Notes
 
 ### Iteration 1
 
-**Fixes applied:** script-injection, static-inline-injection
+**Fixes applied:** script-injection, static-inline-injection, prior-fix
 
 **Notes:**
 
-In action.yml, the run: script no longer contains inputs.working-directory directly. The value now goes through env as WORKING_DIRECTORY, and the script runs cd "$WORKING_DIRECTORY". The bash shell and the git-restore-mtime call are unchanged.
+Moved inputs.working-directory from the run: script into the step env (WORKING_DIRECTORY) and referenced it as "$WORKING_DIRECTORY" in the bash step, re-applying the prior harden's fix.
 
